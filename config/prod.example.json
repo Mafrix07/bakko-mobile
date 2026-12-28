@@ -1,0 +1,5 @@
+{
+  "BAKKO_API_URL": "https://api.exemple.tld",
+  "BAKKO_MERCHANT_PREFIX": "prefixe-de-production",
+  "BAKKO_CERT_PINS": ""
+}

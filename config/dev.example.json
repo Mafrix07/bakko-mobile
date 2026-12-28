@@ -1,0 +1,4 @@
+{
+  "BAKKO_API_URL": "http://127.0.0.1:8000",
+  "BAKKO_MERCHANT_PREFIX": "valeur-de-BAKKO_MERCHANT_PREFIX-dans-bakko-api/.env"
+}
