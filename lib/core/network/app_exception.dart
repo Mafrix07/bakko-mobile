@@ -51,5 +51,14 @@ class AppException implements Exception {
     'insufficient_balance': 'Ton solde ne suffit pas.',
     'below_minimum': 'Retrait possible à partir de 10 000 F.',
     'invalid_operator': 'Choisis un opérateur.',
+    'not_orderable': 'Cette boutique ne prend pas de commandes dans l\'app.',
+    'no_delivery': 'Cette boutique ne livre pas. Choisis « À emporter ».',
+    'invalid_address': 'Précise ton adresse de livraison.',
+    'invalid_location': 'Position invalide. Retire-la et indique un repère à la place.',
+    'invalid_payment': 'Choisis un moyen de paiement.',
+    'empty_cart': 'Ton panier est vide.',
+    'invalid_qty': 'Quantité invalide.',
+    'unknown_product': 'Un produit n\'existe plus. Vérifie ton panier.',
+    'unavailable_product': 'Un produit vient d\'être épuisé. Vérifie ton panier.',
   };
 }

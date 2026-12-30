@@ -1,13 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../network/app_exception.dart';
+import 'feedback.dart';
 import 'theme.dart';
+import 'widgets/badges.dart';
+import 'widgets/buttons.dart';
+import 'widgets/layout.dart';
+import 'widgets/sheets.dart';
 
-void showError(BuildContext context, Object error) => showMessage(context, AppException.textOf(error));
+export 'feedback.dart';
+export 'widgets/badges.dart';
+export 'widgets/brand.dart';
+export 'widgets/buttons.dart';
+export 'widgets/inputs.dart';
+export 'widgets/layout.dart';
+export 'widgets/motion.dart';
+export 'widgets/photo.dart';
+export 'widgets/sheets.dart';
 
-void showMessage(BuildContext context, String text) => ScaffoldMessenger.of(context)
+void showError(BuildContext context, Object error) {
+  Haptic.error();
+  _toast(context, AppException.textOf(error), LucideIcons.circleX, BakkoColors.danger);
+}
+
+/// [bottom] : 160 pour passer au-dessus du panier flottant.
+void showSuccess(BuildContext context, String text, {double bottom = 96}) =>
+    _toast(context, text, LucideIcons.circleCheck, BakkoColors.green, bottom: bottom);
+
+void showMessage(BuildContext context, String text) => _toast(context, text, LucideIcons.info, const Color(0x99FFFFFF));
+
+/// Au-dessus de la barre d'onglets et des boutons du bas, qui restent utilisables.
+void _toast(BuildContext context, String text, IconData icon, Color color, {double bottom = 96}) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+  ..showSnackBar(SnackBar(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: BakkoColors.ink,
+    elevation: 6,
+    margin: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
+    duration: const Duration(milliseconds: 2600),
+    content: ToastContent(text, icon: icon, color: color),
+  ));
 
 /// Bouton principal ; [busy] le bloque pendant l'envoi (pas de double demande).
 class PrimaryButton extends StatelessWidget {
@@ -18,12 +53,7 @@ class PrimaryButton extends StatelessWidget {
   final bool busy;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
-        onPressed: busy ? null : onPressed,
-        child: busy
-            ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-            : Text(label, textAlign: TextAlign.center),
-      );
+  Widget build(BuildContext context) => BkButton(label, onTap: onPressed, busy: busy, size: Bs.md);
 }
 
 class SurfaceCard extends StatelessWidget {
@@ -33,17 +63,8 @@ class SurfaceCard extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(Radius.circular(18)),
-          border: Border.fromBorderSide(BorderSide(color: BakkoColors.line)),
-        ),
-        child: Padding(padding: padding, child: child),
-      );
+  Widget build(BuildContext context) => DecoratedBox(decoration: cardBox(), child: Padding(padding: padding, child: child));
 }
-
-enum Tone { green, gold, danger, neutral }
 
 class Pill extends StatelessWidget {
   const Pill(this.label, {this.tone = Tone.neutral, super.key});
@@ -53,19 +74,13 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = switch (tone) {
+    final (bg, fg) = switch (tone) {
       Tone.green => (BakkoColors.greenSoft, BakkoColors.greenInk),
       Tone.gold => (BakkoColors.goldSoft, BakkoColors.goldInk),
       Tone.danger => (BakkoColors.dangerSoft, BakkoColors.danger),
       Tone.neutral => (BakkoColors.surface, BakkoColors.muted),
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(color: background, borderRadius: const BorderRadius.all(Radius.circular(99))),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(label, style: TextStyle(color: foreground, fontSize: 12, fontWeight: FontWeight.w700)),
-      ),
-    );
+    return Tag(label, bg: bg, fg: fg, w: 700);
   }
 }
 
@@ -78,72 +93,70 @@ class ErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, size: 40, color: BakkoColors.muted),
-              const SizedBox(height: 12),
-              Text(message, textAlign: TextAlign.center),
-              const SizedBox(height: 20),
-              OutlinedButton(onPressed: onRetry, child: const Text('Réessayer')),
-              ?secondary,
-            ],
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: LucideIcons.cloudOff,
+            title: 'Oups, petit souci',
+            text: message,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [BkButton('Réessayer', onTap: onRetry, size: Bs.md, block: false), ?secondary],
+            ),
           ),
         ),
       );
 }
 
-/// Clavier numérique dessiné par l'app : le clavier du téléphone ne s'ouvre pas, et n'apprend
-/// donc ni montant ni code. Touches : '0'…'9', [extra], 'del'.
-class Keypad extends StatelessWidget {
-  const Keypad({required this.onKey, this.extra, super.key});
+/// Question avant une action qu'on ne peut pas reprendre. true : confirmé.
+Future<bool> confirmSheet(BuildContext context, {required IconData icon, required String title, required String text, required String yes, required String no, bool danger = false}) async =>
+    await showSheet<bool>(
+      context,
+      (_) => ConfirmSheet(icon: icon, title: title, text: text, yes: yes, no: no, danger: danger),
+    ) ??
+    false;
 
-  final ValueChanged<String> onKey;
-  final String? extra;
+class ConfirmSheet extends StatelessWidget {
+  const ConfirmSheet({required this.icon, required this.title, required this.text, required this.yes, required this.no, required this.danger, super.key});
+  final IconData icon;
+  final String title;
+  final String text;
+  final String yes;
+  final String no;
+  final bool danger;
 
   @override
-  Widget build(BuildContext context) {
-    final rows = [
-      const ['1', '2', '3'],
-      const ['4', '5', '6'],
-      const ['7', '8', '9'],
-      [extra ?? '', '0', 'del'],
-    ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final row in rows)
-          Row(
-            children: [
-              for (final key in row)
-                Expanded(
-                  child: key.isEmpty
-                      ? const SizedBox(height: 56)
-                      : Padding(
-                          padding: const EdgeInsets.all(3),
-                          child: Material(
-                            color: BakkoColors.surface,
-                            borderRadius: const BorderRadius.all(Radius.circular(14)),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () => onKey(key),
-                              child: SizedBox(
-                                height: 50,
-                                child: Center(
-                                  child: key == 'del'
-                                      ? const Icon(Icons.backspace_outlined, semanticLabel: 'Effacer')
-                                      : Text(key, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600)),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        child: Column(
+          children: [
+            IconChip(icon, size: 64, radius: 24, iconSize: 32, bg: danger ? BakkoColors.dangerSoft : BakkoColors.goldSoft, fg: danger ? BakkoColors.danger : BakkoColors.goldInk),
+            const SizedBox(height: 12),
+            Text(title, textAlign: TextAlign.center, style: ts(21, w: 700, h: 1.25, ls: -.02)),
+            Container(
+              constraints: const BoxConstraints(maxWidth: 310),
+              margin: const EdgeInsets.only(top: 8, bottom: 24),
+              child: Text(text, textAlign: TextAlign.center, style: ts(15, c: BakkoColors.muted, h: 1.6)),
+            ),
+            BkButton(yes, variant: danger ? Bv.danger : Bv.primary, onTap: () => Navigator.pop(context, true)),
+            const SizedBox(height: 10),
+            BkButton(no, variant: Bv.ghost, onTap: () => Navigator.pop(context, false)),
+          ],
+        ),
+      );
+}
+
+class ToastContent extends StatelessWidget {
+  const ToastContent(this.text, {required this.icon, required this.color, super.key});
+  final String text;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: ts(14, w: 600, c: Colors.white, h: 1.4))),
+        ],
+      );
 }

@@ -34,8 +34,12 @@ class ApiClient {
 
   final Dio _dio;
 
-  Future<T> get<T>(String path, T Function(Json) parse, {bool anonymous = false, bool hidden = false}) =>
-      _call('GET', path, null, anonymous, hidden, (data) => parse(_asJson(data)));
+  Future<T> get<T>(String path, T Function(Json) parse, {bool anonymous = false, bool hidden = false, Json? query}) =>
+      _call('GET', path, null, anonymous, hidden, (data) => parse(_asJson(data)), query: query);
+
+  /// Liste de textes (identifiants des favoris).
+  Future<List<String>> getStrings(String path) =>
+      _call('GET', path, null, false, false, (data) => [for (final item in _asList(data)) item! as String]);
 
   Future<List<T>> getList<T>(String path, T Function(Json) parse, {bool hidden = false}) =>
       _call('GET', path, null, false, hidden, (data) => [for (final item in _asList(data)) parse(_asJson(item))]);
@@ -53,12 +57,14 @@ class ApiClient {
     Object? body,
     bool anonymous,
     bool hidden,
-    T Function(Object? data) read,
-  ) async {
+    T Function(Object? data) read, {
+    Json? query,
+  }) async {
     try {
       final res = await _dio.request<Object?>(
         path,
         data: body,
+        queryParameters: query,
         options: Options(
           method: method,
           extra: {AuthInterceptor.anonymous: anonymous, AuthInterceptor.hidden: hidden},

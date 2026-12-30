@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 abstract final class Env {
   static const _apiUrl = String.fromEnvironment('BAKKO_API_URL');
   static const merchantPrefix = String.fromEnvironment('BAKKO_MERCHANT_PREFIX');
+  /// Adresse mise dans les invitations (« /?parrain=CODE ») et le QR du pass.
+  static const webUrl = String.fromEnvironment('BAKKO_WEB_URL', defaultValue: 'https://www.bakko.win');
   static const _certPins = String.fromEnvironment('BAKKO_CERT_PINS');
 
   /// Toujours de la forme « https://hôte/api/v1/ ».

@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/ui/theme.dart';
 import 'core/ui/widgets.dart';
 import 'features/auth/auth_controller.dart';
-import 'features/auth/login_screen.dart';
-import 'features/auth/profile_screen.dart';
-import 'home_shell.dart';
+import 'features/auth/onboarding_flow.dart';
+import 'features/merchant/merchant_space.dart';
+import 'shell/home_shell.dart';
 
 class BakkoApp extends ConsumerStatefulWidget {
   const BakkoApp({super.key});
@@ -39,7 +39,7 @@ class _Gate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => switch (ref.watch(authProvider)) {
-        AuthLoading() => const Scaffold(body: Center(child: CircularProgressIndicator())),
+        AuthLoading() => const Scaffold(body: Center(child: Logo(72))),
         AuthUnreachable(:final error) => Scaffold(
             body: SafeArea(
               child: ErrorPanel(message: error.message, onRetry: () => ref.read(authProvider.notifier).retry(),
@@ -50,9 +50,9 @@ class _Gate extends ConsumerWidget {
               ),
             ),
           ),
-        SignedOut(:final expired) => LoginScreen(expired: expired),
-        NeedsProfile() => const ProfileScreen(),
-        SignedIn(:final account) => HomeShell(account: account),
+        SignedOut(:final expired) => OnboardingFlow(key: ValueKey(expired), expired: expired),
+        NeedsProfile() => const OnboardingFlow(key: ValueKey('profil'), verified: true),
+        SignedIn(:final account) => account.hasProfile ? HomeShell(account: account) : const MerchantSpace(root: true),
       };
 }
 

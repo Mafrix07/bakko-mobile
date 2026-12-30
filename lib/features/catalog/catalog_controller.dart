@@ -12,6 +12,9 @@ import 'catalog.dart';
 
 final catalogProvider = NotifierProvider<CatalogController, Catalog?>(CatalogController.new);
 
+/// Le catalogue à afficher : vide tant que rien n'est chargé.
+final shownCatalogProvider = Provider<Catalog>((ref) => ref.watch(catalogProvider) ?? Catalog.empty);
+
 /// Catalogue public, gardé dans un fichier pour reconnaître les boutiques hors ligne.
 /// (Données publiques : le stockage chiffré est réservé au reste.)
 class CatalogController extends Notifier<Catalog?> {
@@ -71,7 +74,7 @@ class CatalogController extends Notifier<Catalog?> {
   /// Boutique d'un QR déjà validé : l'identifiant et le code doivent désigner la même.
   Future<Merchant> fromQr(QrPayload qr) async {
     final merchant = await fromCode(qr.code);
-    if (merchant.id != null && merchant.id != qr.merchantId) throw const AppException('invalid_qr');
+    if (merchant.id != null && qr.merchantId != null && merchant.id != qr.merchantId) throw const AppException('invalid_qr');
     return merchant;
   }
 

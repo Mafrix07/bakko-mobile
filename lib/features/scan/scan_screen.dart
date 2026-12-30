@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../core/network/app_exception.dart';
@@ -12,6 +12,9 @@ import '../catalog/catalog.dart';
 import '../catalog/catalog_controller.dart';
 import 'amount_screen.dart';
 import 'qr_payload.dart';
+import 'widgets/code_sheet.dart';
+import 'widgets/scan_frame.dart';
+import 'widgets/scan_texts.dart';
 
 class ScanScreen extends ConsumerStatefulWidget {
   const ScanScreen({super.key});
@@ -24,6 +27,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   // QR seulement, 4 images par seconde au plus, sans copie d'image : ménage les petits téléphones.
   final _camera = MobileScannerController(formats: const [BarcodeFormat.qrCode]);
   bool _busy = false;
+  Merchant? _found;
   String? _hint;
   Timer? _hintTimer;
 
@@ -35,174 +39,97 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (_busy) return;
+    if (_busy || capture.barcodes.isEmpty) return;
     final qr = capture.barcodes.map((b) => QrPayload.tryParse(b.rawValue)).nonNulls.firstOrNull;
-    if (qr == null) {
-      if (capture.barcodes.isNotEmpty) _showHint(const AppException('invalid_qr').message);
-      return;
-    }
-    unawaited(HapticFeedback.mediumImpact());
-    unawaited(_open(() => ref.read(catalogProvider.notifier).fromQr(qr)));
+    if (qr == null) return _refuse(const AppException('invalid_qr').message);
+    unawaited(_open(qr));
   }
 
-  void _showHint(String text) {
-    _hintTimer?.cancel();
-    _hintTimer = Timer(const Duration(seconds: 3), () => setState(() => _hint = null));
-    if (_hint != text) setState(() => _hint = text);
-  }
-
-  Future<void> _open(Future<Merchant> Function() find) async {
+  Future<void> _open(QrPayload qr) async {
     setState(() => _busy = true);
     try {
-      final merchant = await find();
-      if (!mounted) return;
-      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => AmountScreen(merchant: merchant)));
+      final merchant = await ref.read(catalogProvider.notifier).fromQr(qr);
+      if (mounted) await _enter(merchant);
     } catch (e) {
-      if (!mounted) return;
-      _showHint(AppException.textOf(e));
-      setState(() => _busy = false);
+      if (mounted) _refuse(AppException.textOf(e));
     }
+  }
+
+  /// Explique, et laisse le temps de lire avant de scanner à nouveau.
+  void _refuse(String text) {
+    Haptic.error();
+    setState(() {
+      _busy = true;
+      _hint = text;
+    });
+    _hintTimer?.cancel();
+    _hintTimer = Timer(const Duration(milliseconds: 2500), () => setState(() {
+          _busy = false;
+          _hint = null;
+        }));
+  }
+
+  /// Le cadre passe au vert avec le nom de la boutique, puis on demande le montant.
+  Future<void> _enter(Merchant merchant) async {
+    Haptic.success();
+    setState(() {
+      _busy = true;
+      _found = merchant;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 650));
+    if (!mounted) return;
+    await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => AmountScreen(merchant: merchant)));
   }
 
   Future<void> _typeCode() async {
-    final code = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      builder: (_) => const _CodeSheet(),
-    );
-    if (code != null && mounted) await _open(() => ref.read(catalogProvider.notifier).fromCode(code));
+    _hintTimer?.cancel();
+    setState(() {
+      _busy = true; // la caméra n'ouvre rien pendant la saisie
+      _hint = null;
+    });
+    final merchant = await showSheet<Merchant>(context, (_) => const CodeSheet());
+    if (!mounted) return;
+    if (merchant != null) return _enter(merchant);
+    setState(() => _busy = false);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: BakkoColors.ink,
-        appBar: AppBar(
-          backgroundColor: BakkoColors.ink,
-          foregroundColor: Colors.white,
-          title: const Text('Scanner le QR Bakko', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.all(Radius.circular(28)),
-                        child: MobileScanner(
-                          controller: _camera,
-                          onDetect: _onDetect,
-                          placeholderBuilder: (_) => const _CameraMessage('On allume la caméra…'),
-                          errorBuilder: (_, error) => _CameraMessage(
-                            error.errorCode == MobileScannerErrorCode.permissionDenied
-                                ? 'Caméra non autorisée. Tape le code du chevalet, ou autorise la caméra dans les réglages.'
-                                : 'Caméra indisponible. Tape le code du chevalet à la place.',
-                          ),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(decoration: nightBox(0)),
+            MobileScanner(
+              controller: _camera,
+              onDetect: _onDetect,
+              placeholderBuilder: (_) => const SizedBox.shrink(),
+              errorBuilder: (_, _) => const SizedBox.shrink(),
+            ),
+            const ColoredBox(color: Color(0x590F172A)),
+            SafeArea(
+              child: Column(
+                children: [
+                  const ScanTopBar(),
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                        child: Column(
+                          spacing: 32,
+                          children: [ScanFrame(camera: _camera, found: _found), ScanInstruction(hint: _hint)],
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _hint ?? 'Vise le chevalet vert posé sur le comptoir, après avoir payé.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: _hint == null ? Colors.white70 : BakkoColors.goldSoft, fontSize: 15),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    child: BkButton('Taper le code à 4 chiffres', icon: LucideIcons.keyboard, variant: Bv.glass, onTap: _found == null ? _typeCode : null),
                   ),
-                ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: PrimaryButton(label: 'Taper le code à 4 chiffres', busy: _busy, onPressed: _typeCode),
-              ),
-            ],
-          ),
-        ),
-      );
-}
-
-class _CameraMessage extends StatelessWidget {
-  const _CameraMessage(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: const Color(0xFF1E293B),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
-          ),
-        ),
-      );
-}
-
-class _CodeSheet extends StatefulWidget {
-  const _CodeSheet();
-
-  @override
-  State<_CodeSheet> createState() => _CodeSheetState();
-}
-
-class _CodeSheetState extends State<_CodeSheet> {
-  String _code = '';
-
-  void _press(String key) {
-    if (key == 'del') {
-      if (_code.isNotEmpty) setState(() => _code = _code.substring(0, _code.length - 1));
-      return;
-    }
-    if (_code.length == 4) return;
-    setState(() => _code += key);
-    if (_code.length == 4) Navigator.pop(context, _code);
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Code du chevalet', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              const Text('Les 4 chiffres écrits sous le QR Bakko.', style: TextStyle(color: BakkoColors.muted)),
-              const SizedBox(height: 20),
-              Semantics(
-                label: '${_code.length} chiffres sur 4',
-                excludeSemantics: true,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < 4; i++)
-                      Container(
-                        width: 56,
-                        height: 60,
-                        margin: const EdgeInsets.symmetric(horizontal: 5),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: i < _code.length ? BakkoColors.greenSoft : BakkoColors.surface,
-                          borderRadius: const BorderRadius.all(Radius.circular(14)),
-                          border: Border.all(color: i == _code.length ? BakkoColors.ink : BakkoColors.line, width: 2),
-                        ),
-                        child: Text(i < _code.length ? _code[i] : '', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Keypad(onKey: _press),
-            ],
-          ),
+            ),
+          ],
         ),
       );
 }

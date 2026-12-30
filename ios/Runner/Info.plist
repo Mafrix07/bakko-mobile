@@ -8,6 +8,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Bakko</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Bakko utilise ta position seulement si tu la partages, pour livrer ta commande.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Bakko utilise la caméra pour lire le QR du chevalet posé en boutique.</string>
 	<key>CFBundleExecutable</key>

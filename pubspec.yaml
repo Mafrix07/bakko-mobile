@@ -13,8 +13,13 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
+  geolocator: ^14.2.0
+  lucide_icons_flutter: ^4.0.5
   mobile_scanner: ^7.5.1
   path_provider: ^2.1.7
+  qr_flutter: ^4.1.0
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -23,3 +28,17 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/img/
+    - assets/img/m/
+    - assets/img/p/
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - {asset: assets/fonts/PlusJakartaSans-400.ttf, weight: 400}
+        - {asset: assets/fonts/PlusJakartaSans-500.ttf, weight: 500}
+        - {asset: assets/fonts/PlusJakartaSans-600.ttf, weight: 600}
+        - {asset: assets/fonts/PlusJakartaSans-700.ttf, weight: 700}
+    - family: Outfit
+      fonts:
+        - {asset: assets/fonts/Outfit-700.ttf, weight: 700}

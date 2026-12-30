@@ -1,60 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../core/offline/outbox_controller.dart';
-import '../../core/ui/theme.dart';
+import '../../core/config/env.dart';
 import '../../core/ui/widgets.dart';
-import '../../core/utils/format.dart';
+import '../../navigation.dart';
 import '../auth/account.dart';
-import '../auth/auth_controller.dart';
+import '../merchant/merchant_space.dart';
+import '../notifications/notifications_screen.dart';
+import '../orders/orders_screen.dart';
+import '../referral/referral_screen.dart';
+import 'sign_out.dart';
+import 'widgets/app_version.dart';
+import 'widgets/help_sheet.dart';
+import 'widgets/member_card.dart';
+import 'widgets/quarter_picker.dart';
+import 'widgets/setting_rows.dart';
 
 class AccountScreen extends ConsumerWidget {
-  const AccountScreen({required this.account, super.key});
+  const AccountScreen({required this.account, required this.padding, super.key});
 
   final Account account;
-
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
-    final waiting = ref.read(outboxProvider).length;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Se déconnecter ?'),
-        content: Text(
-          waiting == 0
-              ? 'Tes données seront effacées de ce téléphone. Ton solde reste sur ton compte.'
-              : 'Attention : $waiting achat(s) pas encore envoyé(s) seront perdus, avec leur cashback. '
-                  'Connecte-toi d\'abord à internet pour les envoyer.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: BakkoColors.danger),
-            child: Text(waiting == 0 ? 'Se déconnecter' : 'Tout effacer'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed ?? false) await ref.read(authProvider.notifier).signOut();
-  }
+  final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          SurfaceCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(account.firstName ?? 'Espace boutique', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text('+228 ${prettyPhone(account.phone)}', style: const TextStyle(color: BakkoColors.muted)),
-                if (account.neighborhood case final n?) Text(n, style: const TextStyle(color: BakkoColors.muted)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton(onPressed: () => _signOut(context, ref), child: const Text('Se déconnecter')),
-        ],
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    final set = ref.read(settingsProvider.notifier).set;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(16, padding.top + 16, 16, padding.bottom),
+      children: [
+        const TabTitle('Profil', pad: EdgeInsets.zero),
+        const SizedBox(height: 16),
+        MemberCard(account),
+        SettingGroup('Mon activité', [
+          SettingItem(LucideIcons.receipt, 'Mes commandes', onTap: () => open(context, const OrdersScreen())),
+          SettingItem(LucideIcons.heart, 'Mes favoris', onTap: () => goTab(context, ShellTab.explore, const ExploreFilter(favorites: true))),
+          SettingItem(LucideIcons.userPlus, 'Inviter mes amis', hint: 'Concours', tone: Tone.green, onTap: () => open(context, const ReferralScreen())),
+          SettingItem(LucideIcons.bell, 'Notifications', onTap: () => open(context, const NotificationsScreen())),
+        ]),
+        SettingGroup('Préférences', [
+          SettingItem(LucideIcons.mapPin, 'Mon quartier', hint: account.neighborhood, onTap: () => showSheet<void>(context, (_) => QuarterSheet(current: account.neighborhood))),
+          SettingToggle(LucideIcons.volume2, 'Sons', on: settings.sound, onChanged: (v) => set(sound: v)),
+          SettingToggle(LucideIcons.smartphone, 'Vibrations', on: settings.haptics, onChanged: (v) => set(haptics: v)),
+        ]),
+        SettingGroup('Aide', [
+          SettingItem(LucideIcons.circleQuestionMark, 'Comment ça marche ?', onTap: () => showSheet<void>(context, (_) => const HelpSheet())),
+          SettingItem(LucideIcons.messageCircle, 'Écrire à Bakko sur WhatsApp', onTap: () => openExternal(context, whatsApp('Bonjour Bakko !'))),
+          SettingItem(LucideIcons.shield, 'Confidentialité et conditions', onTap: () => openExternal(context, 'https://www.bakko.win/')),
+        ]),
+        // Affichage seulement : le rôle est revérifié par le serveur à chaque appel.
+        if (account.merchantId != null && Env.merchantPrefix.isNotEmpty)
+          SettingGroup('Commerçant', [SettingItem(LucideIcons.store, 'Ouvrir l\'espace commerçant', onTap: () => open(context, const MerchantSpace()))]),
+        SettingGroup('Compte', [SettingItem(LucideIcons.logOut, 'Se déconnecter', tone: Tone.danger, onTap: () => askSignOut(context, ref))]),
+        const AppVersion(),
+      ],
+    );
+  }
 }

@@ -11,11 +11,23 @@ void main() {
       final qr = QrPayload.tryParse('bakko://scan?m=tonton&c=2048&s=$sig')!;
       expect((qr.merchantId, qr.code, qr.signature), ('tonton', '2048', sig));
     });
+    // Chevalets imprimés par la PWA : lien ou code seul, sans signature.
+    for (final raw in ['https://www.bakko.win/s/2048', 'http://localhost:5180/s/2048', 'BAKKO:2048', '2048']) {
+      test('chevalet accepté : $raw', () {
+        final qr = QrPayload.tryParse(raw)!;
+        expect((qr.merchantId, qr.code, qr.signature), (null, '2048', null));
+      });
+    }
     for (final raw in <String?>[
       null,
       '',
-      '2048',
-      'https://bakko.win/s/2048',
+      '204',
+      '20481',
+      '٢٠٤٨',
+      'https://bakko.win/s/20481',
+      'https://bakko.win/s/2048/admin',
+      'https://bakko.win/boutique/2048',
+      'javascript:https://bakko.win/s/2048',
       'https://evil.tld/?u=bakko://scan?m=tonton&c=2048&s=$sig',
       'BAKKO://scan?m=tonton&c=2048&s=$sig',
       ' bakko://scan?m=tonton&c=2048&s=$sig',
